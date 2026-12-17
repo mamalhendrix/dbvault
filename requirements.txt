@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+boto3
+apscheduler
+pymssql
+pymysql
+psycopg2-binary
+pymongo

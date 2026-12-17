@@ -1,0 +1,12 @@
+services:
+  dbvault:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      ADMIN_USER: admin
+      ADMIN_PASSWORD: change-me      # leave empty to disable login (not recommended)
+    volumes:
+      - ./data:/data
+      # MSSQL only: mount the SQL Server container's /var/opt/mssql/backup volume here
+      # - mssql_backup:/mssql-share
+    restart: unless-stopped
