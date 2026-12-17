@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DBVault</title>
+<style>
+:root{--bg:#f3f5f7;--panel:#fff;--ink:#16202a;--mute:#66727f;--line:#dde2e7;--acc:#0b6e69;--accink:#fff;--bad:#b3261e;--ok:#1e7a3c}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1519;--panel:#171f25;--ink:#e6ecf0;--mute:#8a98a5;--line:#27323b;--acc:#3cc4b8;--accink:#06201d;--bad:#ff8a80;--ok:#6fd48c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:24px;padding:14px 28px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}nav{display:flex;gap:4px;flex:1}
+nav button{background:none;border:0;padding:8px 14px;border-radius:6px;color:var(--mute);font:inherit;cursor:pointer}nav button.on{background:var(--bg);color:var(--ink);font-weight:600}
+main{max-width:1000px;margin:24px auto;padding:0 20px}
+button.p,button.s{font:inherit;padding:7px 14px;border-radius:6px;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button.p{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}button.d{color:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:grid;grid-template-columns:90px 1fr auto;gap:16px;align-items:center;padding:14px 18px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+.tag{font-weight:700;font-size:13px;color:var(--acc)}.sub{color:var(--mute);font-size:13px}.acts{display:flex;gap:8px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+td,th{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--mute);font-weight:600}
+.ok{color:var(--ok)}.failed{color:var(--bad)}.running{color:var(--mute)}.empty{padding:40px;text-align:center;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);width:min(560px,94vw);padding:22px}dialog::backdrop{background:#0008}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}fieldset{border:1px solid var(--line);border-radius:8px;margin:14px 0 0;padding:4px 14px 12px}legend{color:var(--mute);font-size:13px;padding:0 6px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.bar h2{margin:0;font-size:17px}
+textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:13px/1.5 ui-monospace,Consolas,monospace}
+button:disabled{opacity:.45;cursor:default}.x{display:grid;grid-template-columns:270px 1fr;gap:16px;align-items:start}
+.tree{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;max-height:72vh;overflow:auto;font-size:14px}.tree div{padding:4px 8px;border-radius:5px;cursor:pointer;word-break:break-all}.tree div.t{padding-left:22px;color:var(--mute)}.tree div:hover{background:var(--bg)}.tree div.on{background:var(--bg);color:var(--ink);font-weight:600}
+.grid{overflow:auto;max-height:58vh;border:1px solid var(--line);border-radius:8px;background:var(--panel)}.grid table{border:0;border-radius:0}.grid th{position:sticky;top:0;background:var(--panel);white-space:nowrap}
+.grid td{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12.5px ui-monospace,Consolas,monospace}.null{color:var(--mute);font-style:italic}
+@media(max-width:800px){.x{grid-template-columns:1fr}}
+@media(max-width:640px){.row{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>DBVault</h1><nav><button id="t1" class="on" onclick="tab(1)">Backup jobs</button><button id="t2" onclick="tab(2)">History</button><button id="t3" onclick="tab(3)">Notifications</button><button id="t4" onclick="tab(4)">Explorer</button></nav></header>
+<main id="m"></main>
+<dialog id="dlg"><form method="dialog" id="f" onsubmit="return false">
+<h2 style="margin:0 0 6px;font-size:17px" id="dt">New backup job</h2>
+<div class="g"><div><label>Job name</label><input name="name" required></div>
+<div><label>Database type</label><select name="type" onchange="adapt()"><option value="postgres">PostgreSQL</option><option value="mysql">MySQL / MariaDB</option><option value="mongodb">MongoDB</option><option value="mssql">SQL Server</option></select></div>
+<div><label>Host</label><input name="host" required></div><div><label>Port</label><input name="port" placeholder="default"></div>
+<div><label>User</label><input name="user"></div><div><label>Password</label><input name="password" type="password" placeholder="unchanged if blank"></div>
+<div style="grid-column:1/3"><label id="dbl">Database (blank = all)</label><input name="database"></div></div>
+<fieldset><legend>Destination</legend><div class="g">
+<div style="grid-column:1/3"><label>Store backups in</label><select name="kind" onchange="adapt()"><option value="local">Local disk (/data/backups)</option><option value="s3">S3 or S3-compatible</option></select></div>
+<div class="s3"><label>Bucket</label><input name="bucket"></div><div class="s3"><label>Folder prefix</label><input name="prefix"></div>
+<div class="s3"><label>Endpoint (MinIO, R2…)</label><input name="endpoint" placeholder="AWS if blank"></div><div class="s3"><label>Region</label><input name="region"></div>
+<div class="s3"><label>Access key</label><input name="key"></div><div class="s3"><label>Secret key</label><input name="secret" type="password" placeholder="unchanged if blank"></div></div></fieldset>
+<div class="g"><div><label>Schedule (cron, e.g. 0 2 * * *)</label><input name="cron" placeholder="manual only"></div><div><label>Keep last N backups</label><input name="retention" type="number" min="0" placeholder="all"></div><div style="grid-column:1/3"><label>Notify when a run finishes</label><select name="notify"><option value="failure">Only on failure</option><option value="always">On success and failure</option><option value="never">Never</option></select></div></div>
+<div class="acts" style="margin-top:18px;justify-content:flex-end"><button type="button" class="s" onclick="dlg.close()">Cancel</button><button type="button" class="p" onclick="saveJob()">Save job</button></div>
+</form></dialog>
+<dialog id="rdlg"><form id="rf" onsubmit="return false"><h2 style="margin:0 0 4px;font-size:17px">Restore backup</h2><p class="sub" id="rinfo" style="margin:0"></p>
+<div class="g"><div><label>Target host</label><input name="host"></div><div><label>Port</label><input name="port"></div>
+<div><label>User</label><input name="user"></div><div><label>Password</label><input name="password" type="password" placeholder="job password if blank"></div>
+<div style="grid-column:1/3"><label>Target database</label><input name="database"></div></div>
+<p class="failed" style="font-size:13px">Restoring overwrites existing data in the target database. Enter a different database name to restore next to the original.</p>
+<div class="acts" style="margin-top:14px;justify-content:flex-end"><button type="button" class="s" onclick="rdlg.close()">Cancel</button><button type="button" class="p" onclick="doRestore()">Restore backup</button></div></form></dialog>
+<script>
+const $=s=>document.querySelector(s),m=$('#m'),dlg=$('#dlg'),f=$('#f');let cur=1,J=[],H=[],S={},edit=null,rid=null;
+const api=(u,o)=>fetch(u,o).then(r=>r.json().catch(()=>({})));
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NAMES={postgres:'PostgreSQL',mysql:'MySQL',mongodb:'MongoDB',mssql:'SQL Server'};
+const size=b=>b==null?'':b>1e9?(b/1e9).toFixed(2)+' GB':b>1e6?(b/1e6).toFixed(1)+' MB':Math.max(1,Math.round(b/1e3))+' KB';
+function tab(n){cur=n;t1.className=n==1?'on':'';t2.className=n==2?'on':'';t3.className=n==3?'on':'';t4.className=n==4?'on':'';m.style.maxWidth=n==4?'1400px':'';load()}
+async function load(){if(cur==3&&document.activeElement.closest?.('#m'))return;if(cur==4&&$('#xroot'))return;[J,H,S]=await Promise.all([api('/api/jobs'),api('/api/history'),api('/api/settings')]);render()}
+function render(){
+ if(cur==1){m.innerHTML=`<div class="bar"><h2>Backup jobs</h2><button class="p" onclick="openJob()">Add job</button></div>`+(J.length?J.map(j=>`<div class="row"><div class="tag">${NAMES[j.type]}</div>
+ <div><b>${esc(j.name)}</b><div class="sub">${esc(j.host)}${j.database?' / '+esc(j.database):' / all databases'} → ${j.dest.kind=='s3'?'s3://'+esc(j.dest.bucket):'local disk'} · ${j.cron?'cron '+esc(j.cron):'manual only'}</div></div>
+ <div class="acts"><button class="p" onclick="runJob('${j.id}')">Back up now</button><button class="s" onclick="openJob('${j.id}')">Edit</button><button class="s d" onclick="delJob('${j.id}')">Delete</button></div></div>`).join(''):`<div class="empty">No backup jobs yet. Add one to protect your first database.</div>`)}
+ else if(cur==3)settingsView();else if(cur==4)explorerView();else{m.innerHTML=`<div class="bar"><h2>History</h2><button class="s" onclick="load()">Refresh</button></div>`+(H.length?`<table><tr><th>Time</th><th>Job</th><th>Status</th><th>Size</th><th></th></tr>`+H.map(h=>`<tr><td>${esc(h.time.replace('T',' '))}</td><td>${esc(h.name)}<div class="sub">${h.kind=='restore'?'Restore to '+esc(h.target):(h.dest=='s3'?'Backup to S3':'Backup to local disk')}</div></td>
+ <td class="${h.status}" title="${esc(h.error||'')}">${h.status}${h.error?'<div class="sub">'+esc(h.error.slice(0,90))+'</div>':''}</td><td>${size(h.size)}</td>
+ <td class="acts">${h.status=='ok'&&h.kind!='restore'?`<a href="/api/history/${h.id}/download"><button class="s">Download</button></a><button class="s" onclick="openRestore('${h.id}')">Restore</button>`:''}<button class="s d" onclick="delH('${h.id}')">Delete</button></td></tr>`).join('')+'</table>':`<div class="empty">Backups will appear here after the first run.</div>`)}}
+function adapt(){const t=f.type.value;f.querySelectorAll('.s3').forEach(e=>e.style.display=f.kind.value=='s3'?'':'none');
+ $('#dbl').textContent=t=='mssql'?'Database (required)':'Database (blank = all)';f.database.required=t=='mssql';f.host.placeholder=''}
+function openJob(id){edit=J.find(j=>j.id==id)||null;f.reset();$('#dt').textContent=edit?'Edit backup job':'New backup job';
+ if(edit){for(const k of['name','type','host','port','user','database','cron','retention'])f[k].value=edit[k]??'';f.notify.value=edit.notify||'failure';for(const k of['kind','bucket','prefix','endpoint','region','key'])f[k].value=edit.dest[k]??''}adapt();dlg.showModal()}
+async function saveJob(){if(!f.reportValidity())return;const v=n=>f[n].value.trim();
+ const j={id:edit?.id,name:v('name'),type:v('type'),host:v('host'),port:v('port'),user:v('user'),password:f.password.value,database:v('database'),cron:v('cron'),retention:v('retention'),notify:v('notify'),
+ dest:{kind:v('kind'),bucket:v('bucket'),prefix:v('prefix'),endpoint:v('endpoint'),region:v('region'),key:v('key'),secret:f.secret.value}};
+ await api('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(j)});dlg.close();load()}
+async function runJob(id){await api(`/api/jobs/${id}/run`,{method:'POST'});tab(2);setTimeout(load,1500)}
+async function delJob(id){if(confirm('Delete this job? Existing backups are kept.')){await api('/api/jobs/'+id,{method:'DELETE'});load()}}
+async function delH(id){if(confirm('Delete this backup file permanently?')){await api('/api/history/'+id,{method:'DELETE'});load()}}
+const rdlg=$('#rdlg'),rf=$('#rf');
+function openRestore(id){const h=H.find(x=>x.id==id),j=J.find(x=>x.id==h.job);if(!j)return alert('The job for this backup was deleted. Create it again with the connection details to restore.');
+ rid=id;rf.reset();for(const k of['host','port','user','database'])rf[k].value=j[k]||'';$('#rinfo').textContent=`${h.name}, ${h.time.replace('T',' ')}, ${size(h.size)}`;rdlg.showModal()}
+async function doRestore(){const d=rf.database.value.trim();if(!confirm(`Overwrite data in ${d||'the target server'} with this backup?`))return;
+ const b=Object.fromEntries(['host','port','user','password','database'].map(k=>[k,rf[k].value]));
+ const r=await fetch(`/api/history/${rid}/restore`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+ if(!r.ok){alert((await r.json()).detail||'Could not start the restore');return}rdlg.close();tab(2);setTimeout(load,1500)}
+const SK=['webhook','smtp_host','smtp_port','smtp_user','smtp_password','mail_from','mail_to'];
+function settingsView(){const i=(k,l,t='text',ph='',sp='')=>`<div style="${sp}"><label>${l}</label><input id="s_${k}" type="${t}" value="${t=='password'?'':esc(S[k])}" placeholder="${ph}"></div>`;
+ m.innerHTML=`<div class="bar"><h2>Notifications</h2></div><div style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 20px 20px">
+ <p class="sub">Each job chooses when to notify. These settings choose where the message goes; use either or both.</p>
+ <div class="g">${i('webhook','Webhook URL (Slack, Discord, Teams relay, ntfy, custom)','url','https://hooks.slack.com/...','grid-column:1/3')}
+ ${i('smtp_host','SMTP server')}${i('smtp_port','SMTP port','text','587')}${i('smtp_user','SMTP user')}${i('smtp_password','SMTP password','password','unchanged if blank')}
+ ${i('mail_from','From address')}${i('mail_to','Send to')}</div>
+ <div class="acts" style="margin-top:18px"><button class="p" onclick="saveSettings()">Save settings</button><button class="s" onclick="testSettings()">Send test message</button></div></div>`}
+async function saveSettings(){const b={};SK.forEach(k=>b[k]=$('#s_'+k).value.trim());await api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});S=await api('/api/settings')}
+async function testSettings(){await saveSettings();const r=await api('/api/settings/test',{method:'POST'});alert(r.errors?.length?'Failed:\n'+r.errors.join('\n'):'Test message sent.')}
+let X={jid:'',db:'',table:'',off:0,lim:50,mode:'data',open:{},dbs:[],q:''};
+const xapi=async(p,o)=>{const r=await fetch('/api/x/'+p,o);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||'Request failed');return d};
+const xGrid=d=>!d.columns.length?'':`<div class="grid"><table><tr>${d.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${d.rows.map(r=>`<tr>${r.map(v=>v===null?'<td class="null">NULL</td>':`<td title="${esc(v)}">${esc(String(v).slice(0,120))}</td>`).join('')}</tr>`).join('')}</table></div>`;
+function explorerView(){
+ m.innerHTML=`<div id="xroot" class="x"><div><select id="xc" onchange="xPick(this.value)"><option value="">Choose a connection…</option>${J.map(j=>`<option value="${j.id}">${esc(j.name)} (${NAMES[j.type]})</option>`).join('')}</select><div class="tree" id="xtree" style="margin-top:10px"></div></div>
+ <div id="xmain"><div class="empty">Choose a connection, expand a database, then open a table or collection. The Query tab runs SQL (or a JSON filter for MongoDB).</div></div></div>`;
+ $('#xtree').onclick=xClick;
+ if(X.jid&&J.find(j=>j.id==X.jid)){$('#xc').value=X.jid;xDraw();if(X.db)xMain()}else X.jid=''}
+async function xPick(id){X={...X,jid:id,db:'',table:'',open:{},dbs:[]};xDraw();$('#xmain').innerHTML='';if(!id)return;
+ try{X.dbs=await xapi(id+'/databases');xDraw()}catch(e){$('#xtree').innerHTML=`<div class="failed" style="padding:8px;cursor:default">${esc(e.message)}</div>`}}
+function xDraw(){$('#xtree').innerHTML=X.dbs.map(db=>`<div data-db="${esc(db)}" class="${X.db==db&&!X.table?'on':''}">${X.open[db]?'▾':'▸'} ${esc(db)}</div>`+(X.open[db]||[]).map(t=>`<div data-db="${esc(db)}" data-t="${esc(t.name)}" class="t ${X.db==db&&X.table==t.name?'on':''}">${t.type=='view'?'◇':'▪'} ${esc(t.name)}</div>`).join('')).join('')||'<div class="sub" style="cursor:default">Nothing to show</div>'}
+async function xClick(e){const el=e.target.closest('[data-db]');if(!el)return;const db=el.dataset.db;
+ if(el.dataset.t!==undefined){X.db=db;X.table=el.dataset.t;X.off=0;X.mode='data';xDraw();xMain();return}
+ if(X.open[db])delete X.open[db];else{try{X.open[db]=await xapi(`${X.jid}/tables?db=${encodeURIComponent(db)}`)}catch(err){alert(err.message);return}}
+ X.db=db;X.table='';X.mode='query';xDraw();xMain()}
+function xMain(){const md=X.table?X.mode:'query',b=(k,l)=>`<button class="${md==k?'p':'s'}" onclick="X.mode='${k}';xMain()">${l}</button>`;
+ $('#xmain').innerHTML=`<div class="bar"><h2>${esc(X.db)}${X.table?' / '+esc(X.table):''}</h2><div class="acts">${X.table?b('data','Data')+b('struct','Structure'):''}${b('query','Query')}</div></div><div id="xbody"></div>`;
+ md=='data'?xData():md=='struct'?xStruct():xQuery()}
+async function xData(){const b=$('#xbody');b.innerHTML='<div class="empty">Loading…</div>';
+ try{const d=await xapi(`${X.jid}/rows?db=${encodeURIComponent(X.db)}&table=${encodeURIComponent(X.table)}&offset=${X.off}&limit=${X.lim}`);
+ b.innerHTML=xGrid(d)+`<div class="bar" style="margin:10px 0 0"><span class="sub">${d.rows.length?X.off+1:0} to ${X.off+d.rows.length} of ${d.total}</span><div class="acts"><button class="s" ${X.off?'':'disabled'} onclick="X.off=Math.max(0,X.off-X.lim);xData()">Previous</button><button class="s" ${X.off+X.lim<d.total?'':'disabled'} onclick="X.off+=X.lim;xData()">Next</button></div></div>`}
+ catch(e){b.innerHTML=`<div class="empty failed">${esc(e.message)}</div>`}}
+async function xStruct(){const b=$('#xbody');try{b.innerHTML=xGrid(await xapi(`${X.jid}/structure?db=${encodeURIComponent(X.db)}&table=${encodeURIComponent(X.table)}`))}catch(e){b.innerHTML=`<div class="empty failed">${esc(e.message)}</div>`}}
+function xQuery(){const mg=J.find(j=>j.id==X.jid)?.type=='mongodb';
+ $('#xbody').innerHTML=`<textarea id="xq" rows="5" spellcheck="false" placeholder='${mg?'{"collection":"users","filter":{"age":{"$gt":30}},"limit":50}':'SELECT * FROM ...'}'>${esc(X.q)}</textarea>
+ <div class="acts" style="margin:8px 0;align-items:center"><button class="p" onclick="xRun()">Run (Ctrl+Enter)</button>${mg?'':'<label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="xw" style="width:auto"> Allow writes</label>'}<span class="sub" id="xst"></span></div><div id="xres"></div>`;
+ $('#xq').onkeydown=e=>{if(e.key=='Enter'&&(e.ctrlKey||e.metaKey))xRun()}}
+async function xRun(){X.q=$('#xq').value;const w=!!$('#xw')?.checked;if(w&&!confirm('Writes are enabled. Run this statement against '+X.db+'?'))return;$('#xst').textContent='Running…';
+ try{const d=await xapi(`${X.jid}/query`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({db:X.db,text:X.q,write:w})});
+ $('#xst').textContent=(d.columns.length?`${d.rows.length} rows${d.truncated?' (cut at 500)':''}`:`${d.rowcount??0} rows affected`)+` · ${d.ms} ms`;$('#xres').innerHTML=xGrid(d)}
+ catch(e){$('#xst').textContent='';$('#xres').innerHTML=`<div class="empty failed">${esc(e.message)}</div>`}}
+setInterval(()=>{if(cur==2&&H.some(h=>h.status=='running'))load()},3000);load();
+</script></body></html>
